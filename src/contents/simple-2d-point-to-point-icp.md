@@ -19,6 +19,7 @@ ICPは、このsourceとtargetを入力にとり、移動量である(10, 5)と�
 複数回繰り返す理由は、点群の対応関係を正確に出すことができないからです。
 
 1回のイテレーションは次のような手順で行います。
+Orthogonal Procrustes problem [2](#References)  [3](#References)を解きます。
 - 1. 両方の点群の対応関係を求め、対応関係にある点のみ今回のイテレーションの計算に使う
 - 2. 両方の点群の重心を求める
 - 3. 重心が原点にくるように2つの点群を移動する
@@ -160,7 +161,7 @@ iter20ほどで推論がほぼ収束してそうです。
 それぞれ、原点に重心が来るように移動した点群を$p_i\prime$ , $q_i\prime$とします。
 
 目的関数は次のようになります。
-
+ここで、$R^\top R = I$を使います。
 ```math
 E(R(\theta)) = \sum_i   \|  q_i\prime - R(\theta)p_i\prime \|^2 = \sum_i (   \|  q_i\prime \|^2 + \|  p_i\prime \|^2   - 2 q_i\prime^\top R(\theta) p_i\prime   )
 ```
@@ -319,4 +320,9 @@ sin(\theta)  & cos(\theta)
 - [1] Besl PJ, McKay ND (1992) A method for registration of 3-D shapes
     -  IEEE Trans Pattern Anal Mach Intell 14:239–256.
     - [https://ieeexplore.ieee.org/document/121791](https://ieeexplore.ieee.org/document/121791)
-
+- [2] Arun, K. Somani, Thomas S. Huang, and Steven D. Blostein (1987) Least-squares fitting of two 3-D point sets
+    - IEEE Transactions on pattern analysis and machine intelligence 5 (1987): 698-700.
+    - [https://ieeexplore.ieee.org/document/4767965](https://ieeexplore.ieee.org/document/4767965)
+- [3] Schönemann, P. H. A generalized solution of the orthogonal procrustes problem.
+   - Psychometrika 31, 1–10 (1966).
+   - [https://web.stanford.edu/class/cs273/refs/procrustes.pdf](https://web.stanford.edu/class/cs273/refs/procrustes.pdf)
