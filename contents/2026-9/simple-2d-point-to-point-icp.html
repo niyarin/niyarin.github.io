@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta name="twitter:card" content="summary"/><meta name="og:title" content="単純な2D point-to-point ICP アルゴリズム"/><meta name="og:description" content="2D point-to-point ICPアルゴリズムのアルゴリズム、実装、数式の説明"/><meta name="og:image" content="https://niyarin.github.io/contents_resources/scheme_niyarin.png"/><script src="../../contents_resources/script/prism.js"></script><link rel="stylesheet" href="../../contents_resources/script/prism.css"/><title>Niyarin's blog</title><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" type="text/css" href="../../resources/style.css"/><script>
+            var state = 0;
+            function hamburger_click(){
+               var sidemenu = document.getElementById("sidemenu");
+               if (state == 0){
+                  sidemenu.style.display = "block";
+                  var hamburger = document.getElementById("hamburger");
+                  hamburger.style["color"] = "#FF9900";
+                  state = 1;
+               }else {
+                  sidemenu.style.display = "none";
+                  var hamburger = document.getElementById("hamburger");
+                  hamburger.style["color"] = "#000000";
+                  state = 0;
+               }
+            }
+
+            function main_click(){
+               if (state == 1){
+                  var sidemenu = document.getElementById("sidemenu");
+                  sidemenu.style.display = "none";
+                  hamburger.style["color"] = "#000000";
+                  state = 0;
+               }
+            }
+          </script></head><body><div class="page-wrapper"><div class="sidemenu-wrapper" id="sidemenu"><div class="sidemenu"><div class="sidemenu-box"><h4>#Author</h4><a href="../../contents/about_me.html">Niyarin</a><br></br>SchemerでClojurian.</div><div class="sidemenu-box"><span class="tag"><h4>#Tags</h4><div><div class="tag-link"><a href="../../tags/Scheme.html"><span class="tagbox">Scheme</span></a></div><div class="tag-link"><a href="../../tags/Clojure.html"><span class="tagbox">Clojure</span></a></div><div class="tag-link"><a href="../../tags/Robotics.html"><span class="tagbox">Robotics</span></a></div><div class="tag-link"><a href="../../tags/Hylang.html"><span class="tagbox">Hylang</span></a></div><div class="tag-link"><a href="../../tags/マイナーLisp.html"><span class="tagbox">マイナーLisp</span></a></div></div></span></div><div class="sidemenu-box"><h4>#Recent entries</h4><div><div style="margin-bottom:10px;border-bottom:1px solid #EEEEEE;">2026-09-05:<a href="../../contents/2026-9/simple-2d-point-to-point-icp.html">単純な2D point-to-po...</a></div><div style="margin-bottom:10px;border-bottom:1px solid #EEEEEE;">2025-05-10:<a href="../../contents/2025-5/dynamic-wind-with-cm.html">継続マーカー(continuati...</a></div><div style="margin-bottom:10px;border-bottom:1px solid #EEEEEE;">2020-12-01:<a href="../../contents/2020-12/use-hylang.html">Hylangってのをさわった</a></div><div style="margin-bottom:10px;border-bottom:1px solid #EEEEEE;">2020-06-19:<a href="../../contents/2020-6/weak-pair.html">Weak-pair memo (S...</a></div><div style="margin-bottom:10px;border-bottom:1px solid #EEEEEE;">2019-12-22:<a href="../../contents/2019-12/my-scm-plan.html">あとで実装するありがちなSchem...</a></div></div></div></div></div><div class="main-wrapper"><div class="head-menu"><a class="hamburger-button" id="hamburger" onclick="hamburger_click()">≡</a><span class="sub-main-contents-title"><a href="../../index.html">Niyarin's blog</a></span></div><div class="main" onclick="main_click()"><div class="main-contents"><header class="main-contents-title"><a href="../../index.html">Niyarin's blog</a></header><div class="inner-contents"><h1>単純な2D point-to-point ICP アルゴリズム</h1><span>Tags:<a href="../../tags/Robotics.html"><span class="tagbox">Robotics</span></a></span><div class="time-box">2026-09-05</div><br/><br/><p>この記事では、単純な2Dのpoint-to-point Iterative Closest Point (ICP)の実装や式の導出について説明します。</p><p>point-to-point ICP <a href="#References">1</a>は、2つの点群間の移動距離と回転を求める手法です。 LiDARを積んだロボットに対してICPすることで、ロボットの姿勢を指定することができるようになります。</p><h2 id="2つの点群から姿勢を推定する問題"><a class="header-anchor-link" href="#2つの点群から姿勢を推定する問題" aria-hidden="true"></a>2つの点群から姿勢を推定する問題</h2><p>ICPで解きたい問題は、2つの点群間の移動距離と回転の量です。</p><p>この図は、点群sourceとそれを(10, 5)分移動し、60度回転したtargetという点群を示しています。</p><p><img src="../../contents_resources/202609/diff_point_clouds.png "example points"" alt="2つの点群の例"/></p><p>ICPは、このsourceとtargetを入力にとり、移動量である(10, 5)と回転量の60度を出力します。</p><h2 id="アルゴリズム"><a class="header-anchor-link" href="#アルゴリズム" aria-hidden="true"></a>アルゴリズム</h2><p>単純には、点群pがqに限りなく同じになるまで回転と平行移動の推論と移動を繰り返します。 複数回繰り返す理由は、点群の対応関係を正確に出すことができないからです。</p><p>1回のイテレーションは次のような手順で行います。</p><ul><li>1. 両方の点群の対応関係を求め、対応関係にある点のみ今回のイテレーションの計算に使う</li><li>2. 両方の点群の重心を求める</li><li>3. 重心が原点にくるように2つの点群を移動する</li><li>4. 回転を推定する</li><li>5. 移動量を推定する</li><li>6. 最初の点に回転と移動を反映する</li></ul><p>最後に移動量と回転量の各総和が、2つの点群の移動量と回転量です。</p><h3 id="点群の対応関係を求める">点群の対応関係を求める</h3><p>片側の点群のある点がもう片方の点群のどの点と対応するか求めます。 これは単純に距離(ユークリッド距離)が一番近いものを対応する点とします。</p><p>なお、点<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>p</mi><mi>k</mi></msub></math>と点<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>p</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub></math>のどちらも点<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>q</mi><mi>l</mi></msub></math>に対応することは問題ありません。</p><h3 id="点群の重心を求める">点群の重心を求める</h3><p>単純に点群の重心は、単に平均座標です。</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mover><msub><mi>p</mi><mi>x</mi></msub><mo>‾</mo></mover><mo>=</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mi>i</mi><mi>N</mi></munderover><msub><mi>p</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mspace width="2em"></mspace><mover><msub><mi>p</mi><mi>y</mi></msub><mo>‾</mo></mover><mo>=</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mi>i</mi><mi>N</mi></munderover><msub><mi>p</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub></math><h3 id="回転を推定する">回転を推定する</h3><p>2Dの場合は、<a href="#角度θを出す式の導出">下の数式のセクション</a>で導出しますが、点の内積和、外積和、atan2で求めます。</p><pre><code class="language-python">def estimate_angle(points, matched, centroid_points , centroid_matched):
+    px,py = centroid_points
+    qx,qy = centroid_matched
+
+    dot = 0.0
+    cross = 0.0
+    for p, q in zip(points, matched):
+        ax, ay = p[0] - px, p[1] - py
+        bx, by = q[0] - qx, q[1] - qy
+        dot += ax * bx + ay * by
+        cross += ax * by - ay * bx
+
+    return math.atan2(cross, dot)</code></pre><h3 id="移動の推定">移動の推定</h3><p>求めた回転で点群1つめのフレームの重心を回転させたものと 2つめのフレームの重心の差ベクトルが移動量になります。</p><h2 id="実装"><a class="header-anchor-link" href="#実装" aria-hidden="true"></a>実装</h2><pre><code class="language-python">import math
+from typing import Sequence, Tuple
+
+Point = Tuple[float, float]
+Pose = Tuple[float, float, float]
+
+def calc_centroid(points):
+    return (sum(p[0] for p in points) / len(points),
+            sum(p[1] for p in points) / len(points))
+
+def estimate_angle(points, matched, centroid_points , centroid_matched):
+    px,py = centroid_points
+    qx,qy = centroid_matched
+
+    dot = 0.0
+    cross = 0.0
+    for p, q in zip(points, matched):
+        ax, ay = p[0] - px, p[1] - py
+        bx, by = q[0] - qx, q[1] - qy
+        dot += ax * bx + ay * by
+        cross += ax * by - ay * bx
+
+    return math.atan2(cross, dot)
+
+def estimate_transform(points, matched):
+    px,py = calc_centroid(points)
+    qx,qy = calc_centroid(matched)
+
+    angle = estimate_angle(points, matched, (px,py), (qx,qy))
+
+    # calc translaction
+    c, s = math.cos(angle), math.sin(angle)
+    tx = qx - (c * px - s * py)
+    ty = qy - (s * px + c * py)
+    return tx,  ty, angle
+
+def point_to_point_icp(
+    source: Sequence[Point],
+    target: Sequence[Point],
+    max_iterations: int = 50,
+    tolerance: float = 1e-6,
+) -> Pose:
+    points = [(float(x), float(y)) for x, y in source]
+    targets = [(float(x), float(y)) for x, y in target]
+
+    total_angle = 0.0
+    total_tx = 0.0
+    total_ty = 0.0
+
+    for _ in range(max_iterations):
+        matched = [
+            min(targets, key=lambda q: (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2)
+            for p in points
+        ]
+
+        tx, ty, angle = estimate_transform(points, matched)
+
+        c, s = math.cos(angle), math.sin(angle)
+        # new points
+        points = [(c * x - s * y + tx, s * x + c * y + ty) for x, y in points]
+
+        # calc sum of the amount of translation
+        total_tx, total_ty = (
+            c * total_tx - s * total_ty + tx,
+            s * total_tx + c * total_ty + ty,
+        )
+        total_angle = math.atan2(
+            math.sin(total_angle + angle), math.cos(total_angle + angle)
+        )
+
+        if math.hypot(tx, ty) < tolerance and abs(angle) < tolerance:
+            break
+
+    return total_tx, total_ty, total_angle</code></pre><h2 id="推論の途中経過の観察"><a class="header-anchor-link" href="#推論の途中経過の観察" aria-hidden="true"></a>推論の途中経過の観察</h2><p>冒頭の例で示した点群を実際にこのプログラムで推論し、その途中状態を表示してみました。 グレーの点群が移動後の点群で、色つきのものは各イテレーションで推論した移動を反映したもとの点群です。</p><p>iter20ほどで推論がほぼ収束してそうです。</p><p><img src="../../contents_resources/202609/source_moves.png "point moves"" alt="推論の途中経過の観察"/></p><h2 id="角度θを出す式の導出"><a class="header-anchor-link" href="#角度θを出す式の導出" aria-hidden="true"></a>角度θを出す式の導出</h2><p>それぞれ、原点に重心が来るように移動した点群を<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo></math> , <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>q</mi><mi>i</mi></msub><mo>′</mo></math>とします。</p><p>目的関数は次のようになります。</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>E</mi><mo>(</mo><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>)</mo><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msup><mrow><mo>‖</mo><msub><mi>q</mi><mi>i</mi></msub><mo>′</mo><mo>-</mo><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo><mo>‖</mo></mrow><mn>2</mn></msup><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><mo>(</mo><msup><mrow><mo>‖</mo><msub><mi>q</mi><mi>i</mi></msub><mo>′</mo><mo>‖</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>‖</mo><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo><mo>‖</mo></mrow><mn>2</mn></msup><mo>-</mo><mn>2</mn><msub><mi>q</mi><mi>i</mi></msub><msup><mo>′</mo><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo><mo>)</mo></math><p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo></math>に関係ない部分を除外すると、次のようなargmin問題になります。</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>a</mi><mi>r</mi><mi>g</mi><mi>m</mi><mi>i</mi><mi>n</mi><munder><mo>∑</mo><mi>i</mi></munder><mo>-</mo><mn>2</mn><msub><mi>q</mi><mi>i</mi></msub><msup><mo>′</mo><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo></math><p>さらにargminを解くのに係数も不要で、符号を逆転しargmaxにします。</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>a</mi><mi>r</mi><mi>g</mi><mi>m</mi><mi>a</mi><mi>x</mi><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>q</mi><mi>i</mi></msub><msup><mo>′</mo><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo></math><p>2Dの回転は1変数なので、微分で角度θをだすことができます。</p><p>SVDでθを出す版も書いておきます。</p><p>3Dは回転は3軸のため微分ではなく特異値分解(SVD)等で求める必要があります。</p><h3 id="微分で角度θを出す">微分で角度θを出す</h3><p>1軸の回転行列は、</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>=</mo><mrow><mo>(</mo><mtable><mtr><mtd><mrow><mi>c</mi><mi>o</mi><mi>s</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></mtd><mtd><mrow><mo>-</mo><mi>s</mi><mi>i</mi><mi>n</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></mtd></mtr><mtr><mtd><mrow><mi>s</mi><mi>i</mi><mi>n</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></mtd><mtd><mrow><mi>c</mi><mi>o</mi><mi>s</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></mtd></mtr></mtable><mo>)</mo></mrow></math><p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo></math>と<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>q</mi><mi>i</mi></msub><mo>′</mo></math>は、</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo><mo>=</mo><mrow><mo>(</mo><mtable><mtr><mtd><mrow><msub><mi>p</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo></mrow></mtd></mtr><mtr><mtd><mrow><msub><mi>p</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo></mrow></mtd></mtr></mtable><mo>)</mo></mrow><mspace width="2em"></mspace><msub><mi>q</mi><mi>i</mi></msub><mo>′</mo><mo>=</mo><mrow><mo>(</mo><mtable><mtr><mtd><mrow><msub><mi>q</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo></mrow></mtd></mtr><mtr><mtd><mrow><msub><mi>q</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo></mrow></mtd></mtr></mtable><mo>)</mo></mrow></math><p>とします。</p><p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>q</mi><mi>i</mi></msub><msup><mo>′</mo><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo></math>を展開すると、</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msub><mi>q</mi><mi>i</mi></msub><msup><mo>′</mo><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo><mo>=</mo><mo>(</mo><msub><mi>q</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><mo>+</mo><msub><mi>q</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><mo>)</mo><mi>c</mi><mi>o</mi><mi>s</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>+</mo><mo>(</mo><msub><mi>q</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><mo>-</mo><msub><mi>q</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><mo>)</mo><mi>s</mi><mi>i</mi><mi>n</mi><mo>(</mo><mi>θ</mi><mo>)</mo></math><p>ここで、全ての点についてまとめ、</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>A</mi><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>q</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><mo>+</mo><msub><mi>q</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><mspace width="2em"></mspace><mi>B</mi><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>q</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><mo>-</mo><msub><mi>q</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo></math><p>とすると、</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>a</mi><mi>r</mi><mi>g</mi><mi>m</mi><mi>a</mi><mi>x</mi><mspace width="1em"></mspace><mi>f</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>=</mo><mi>A</mi><mi>c</mi><mi>o</mi><mi>s</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>+</mo><mi>B</mi><mi>s</mi><mi>i</mi><mi>n</mi><mo>(</mo><mi>θ</mi><mo>)</mo></math><p>を解く問題となります。</p><p>微分すると、</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mfrac><mrow><mi>d</mi><mi>f</mi></mrow><mrow><mi>d</mi><mi>θ</mi></mrow></mfrac><mo>=</mo><mo>-</mo><mi>A</mi><mi>s</mi><mi>i</mi><mi>n</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>+</mo><mi>B</mi><mi>c</mi><mi>o</mi><mi>s</mi><mo>(</mo><mi>θ</mi><mo>)</mo></math><p>なので、</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mo>-</mo><mi>A</mi><mi>s</mi><mi>i</mi><mi>n</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>+</mo><mi>B</mi><mi>c</mi><mi>o</mi><mi>s</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>=</mo><mn>0</mn></math><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>t</mi><mi>a</mi><mi>n</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>=</mo><mfrac><mi>B</mi><mi>A</mi></mfrac></math><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mo>↔</mo><mi>θ</mi><mo>=</mo><mi>a</mi><mi>t</mi><mi>a</mi><mi>n</mi><mn>2</mn><mo>(</mo><mi>B</mi><mo>,</mo><mi>A</mi><mo>)</mo><mo>=</mo><mi>a</mi><mi>t</mi><mi>a</mi><mi>n</mi><mn>2</mn><mo>(</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>q</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><mo>-</mo><msub><mi>q</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><mo>,</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>q</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>x</mi></mrow></msub><mo>′</mo><mo>+</mo><msub><mi>q</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><msub><mi>p</mi><mrow><mi>i</mi><mi>y</mi></mrow></msub><mo>′</mo><mo>)</mo></math><h3 id="%28SVD%29%20角度θを出す">(SVD) 角度θを出す</h3><p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>q</mi><mi>i</mi></msub><msup><mo>′</mo><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo></math>はスカラーなので、trしてもおなじです。</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><munder><mo>∑</mo><mi>i</mi></munder><mi>t</mi><mi>r</mi><mo>(</mo><msub><mi>q</mi><mi>i</mi></msub><msup><mo>′</mo><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo><mo>)</mo></math><p>trの巡回性を使って変形する。</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><munder><mo>∑</mo><mi>i</mi></munder><mi>t</mi><mi>r</mi><mo>(</mo><msub><mi>q</mi><mi>i</mi></msub><msup><mo>′</mo><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo><mo>)</mo><mo>=</mo><mi>t</mi><mi>r</mi><mo>(</mo><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo><msub><mi>q</mi><mi>i</mi></msub><msup><mo>′</mo><mo>⊤</mo></msup><mo>)</mo></math><p>ここで、  <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mi>H</mi><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>p</mi><mi>i</mi></msub><mo>′</mo><msub><mi>q</mi><mi>i</mi></msub><msup><mo>′</mo><mo>⊤</mo></msup></math> とすると、 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mi>t</mi><mi>r</mi><mo>(</mo><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mi>H</mi><mo>)</mo></math></p><p>さらに、HをSVDし、</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>H</mi><mo>=</mo><mi>U</mi><mi>Σ</mi><msup><mi>V</mi><mo>⊤</mo></msup></math><p>さらに、巡回性を利用し</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>t</mi><mi>r</mi><mo>(</mo><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mi>H</mi><mo>)</mo><mo>=</mo><mi>t</mi><mi>r</mi><mo>(</mo><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mi>U</mi><mi>Σ</mi><msup><mi>V</mi><mo>⊤</mo></msup><mo>)</mo><mo>=</mo><mi>t</mi><mi>r</mi><mo>(</mo><msup><mi>V</mi><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mi>U</mi><mi>Σ</mi><mo>)</mo></math><p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mi>Σ</mi></math>は、対角成分が非負で他が0なので、最大化には<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msup><mi>V</mi><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mi>U</mi></math>の対角成分以外は0でよい。 また、<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msup><mi>V</mi><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mi>U</mi></math>は直交行列なので、各要素は1を超えない。</p><p>よって、</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msup><mi>V</mi><mo>⊤</mo></msup><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mi>U</mi><mo>=</mo><mi>I</mi></math><p>これを変形すると、</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>=</mo><mi>V</mi><msup><mi>U</mi><mo>⊤</mo></msup></math><p>これに代入して、<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mi>θ</mi></math>を出します。</p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>R</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>=</mo><mrow><mo>(</mo><mtable><mtr><mtd><mrow><mi>c</mi><mi>o</mi><mi>s</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></mtd><mtd><mrow><mo>-</mo><mi>s</mi><mi>i</mi><mi>n</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></mtd></mtr><mtr><mtd><mrow><mi>s</mi><mi>i</mi><mi>n</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></mtd><mtd><mrow><mi>c</mi><mi>o</mi><mi>s</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></mtd></mtr></mtable><mo>)</mo></mrow></math><h2 id="References"><a class="header-anchor-link" href="#References" aria-hidden="true"></a>References</h2><ul><li>[1] Besl PJ, McKay ND (1992) A method for registration of 3-D shapes<ul><li>IEEE Trans Pattern Anal Mach Intell 14:239–256.</li><li><a href="https://ieeexplore.ieee.org/document/121791">https://ieeexplore.ieee.org/document/121791</a></li></ul></li></ul></div></div></div></div></div></body></html>
